@@ -15,5 +15,6 @@ export class RegisterDto {
   organizationName!: string;
 
   @IsString()
+  @MinLength(2)
   organizationSlug!: string;
 }

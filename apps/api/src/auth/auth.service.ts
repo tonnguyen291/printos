@@ -30,7 +30,9 @@ export class AuthService {
       .toLowerCase()
       .replace(/[^a-z0-9-]+/g, "-")
       .replace(/^-+|-+$/g, "");
-
+    if (!slug) {
+      throw new ConflictException("Organization slug is invalid");
+    }
     const existingSlug = await this.prisma.organization.findUnique({ where: { slug } });
     if (existingSlug) {
       throw new ConflictException("Organization slug already taken");
