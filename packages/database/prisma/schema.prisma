@@ -1,0 +1,163 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ORG_ADMIN
+  CSR
+  PRODUCTION_OPERATOR
+  WAREHOUSE_STAFF
+  VENDOR
+  CUSTOMER_MANAGER
+  CUSTOMER_USER
+}
+
+enum OrderPipelineStatus {
+  RECEIVED
+  AI_VALIDATION
+  PROOFING
+  AWAITING_APPROVAL
+  PRODUCTION
+  FINISHING
+  PACKAGING
+  SHIPMENT
+  DELIVERED
+}
+
+enum ProductKind {
+  PRINT_ON_DEMAND
+  INVENTORY_PULL
+  CUSTOM_OUTSOURCING
+  HYBRID
+}
+
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  passwordHash   String
+  name           String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  memberships    OrganizationMembership[]
+  activities     Activity[]
+}
+
+model Organization {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  memberships OrganizationMembership[]
+  products    Product[]
+  orders      Order[]
+  warehouses  Warehouse[]
+}
+
+model OrganizationMembership {
+  id             String       @id @default(cuid())
+  userId         String
+  organizationId String
+  role           UserRole
+  createdAt      DateTime     @default(now())
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+}
+
+model Product {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  sku            String
+  kind           ProductKind  @default(PRINT_ON_DEMAND)
+  basePriceCents Int          @default(0)
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  variants       ProductVariant[]
+  orderItems     OrderItem[]
+
+  @@unique([organizationId, sku])
+}
+
+model ProductVariant {
+  id        String   @id @default(cuid())
+  productId String
+  name      String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model Order {
+  id             String              @id @default(cuid())
+  organizationId String
+  poNumber       String?
+  costCenter     String?
+  status         OrderPipelineStatus @default(RECEIVED)
+  notes          String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  items          OrderItem[]
+  proofs         Proof[]
+  activities     Activity[]
+}
+
+model OrderItem {
+  id          String   @id @default(cuid())
+  orderId     String
+  productId   String
+  quantity    Int      @default(1)
+  unitPriceCents Int   @default(0)
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product     Product  @relation(fields: [productId], references: [id])
+}
+
+model Proof {
+  id        String   @id @default(cuid())
+  orderId   String
+  url       String?
+  approved  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model Warehouse {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  region         String?
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  inventory      InventoryItem[]
+}
+
+model InventoryItem {
+  id          String    @id @default(cuid())
+  warehouseId String
+  sku         String
+  quantity    Int       @default(0)
+  reserved    Int       @default(0)
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+
+  @@unique([warehouseId, sku])
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  orderId   String?
+  userId    String?
+  type      String
+  message   String
+  metadata  Json?
+  createdAt DateTime @default(now())
+  order     Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
