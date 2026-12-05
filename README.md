@@ -13,6 +13,23 @@ AI-native **operational layer** starter: **Next.js** customer + ops UI, **NestJS
 - Node.js **20+** and npm **10+**
 - Docker (for Postgres / Redis)
 
+## Download libraries and Docker images
+
+From the repo root (requires **npm** and **Docker** on your PATH):
+
+```bash
+cd /Users/ton.nguyen/printos
+./scripts/install-all.sh
+```
+
+Or use npm scripts:
+
+```bash
+npm run deps:all
+```
+
+That runs **`npm install`** for every workspace (web, api, database, root) and **`docker compose pull`** for the Postgres and Redis images. Prisma Client is generated automatically after install via **`postinstall`**.
+
 ## Setup
 
 ```bash

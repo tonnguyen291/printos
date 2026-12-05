@@ -37,63 +37,114 @@ enum ProductKind {
   HYBRID
 }
 
+enum VendorStatus {
+  ACTIVE
+  INACTIVE
+  PENDING_REVIEW
+}
+
+enum QuoteStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+}
+
+enum ShipmentStatus {
+  PRINTING
+  PACKAGING
+  CARRIER_PICKUP
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  EXCEPTION
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  ESCALATED
+}
+
+enum ApprovalAction {
+  APPROVED
+  REJECTED
+  ESCALATED
+  COMMENTED
+}
+
 model User {
-  id             String   @id @default(cuid())
-  email          String   @unique
-  passwordHash   String
-  name           String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  memberships    OrganizationMembership[]
-  activities     Activity[]
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  memberships   OrganizationMembership[]
+  activities    Activity[]
+  approvalSteps ApprovalStep[]
 }
 
 model Organization {
-  id          String   @id @default(cuid())
-  name        String
-  slug        String   @unique
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  memberships OrganizationMembership[]
-  products    Product[]
-  orders      Order[]
-  warehouses  Warehouse[]
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships       OrganizationMembership[]
+  products          Product[]
+  orders            Order[]
+  warehouses        Warehouse[]
+  vendors           Vendor[]
+  approvalWorkflows ApprovalWorkflow[]
+  shipments         Shipment[]
+  analyticsEvents   AnalyticsEvent[]
+  brandRules        BrandRule[]
 }
 
 model OrganizationMembership {
-  id             String       @id @default(cuid())
+  id             String   @id @default(cuid())
   userId         String
   organizationId String
   role           UserRole
-  createdAt      DateTime     @default(now())
-  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now())
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([userId, organizationId])
 }
 
 model Product {
-  id             String       @id @default(cuid())
+  id             String      @id @default(cuid())
   organizationId String
   name           String
   sku            String
-  kind           ProductKind  @default(PRINT_ON_DEMAND)
-  basePriceCents Int          @default(0)
-  isActive       Boolean      @default(true)
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  variants       ProductVariant[]
-  orderItems     OrderItem[]
+  kind           ProductKind @default(PRINT_ON_DEMAND)
+  basePriceCents Int         @default(0)
+  category       String?
+  description    String?
+  imageUrl       String?
+  isActive       Boolean     @default(true)
+  isFavorite     Boolean     @default(false)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  variants     ProductVariant[]
+  orderItems   OrderItem[]
 
   @@unique([organizationId, sku])
 }
 
 model ProductVariant {
-  id        String   @id @default(cuid())
+  id        String  @id @default(cuid())
   productId String
   name      String
-  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
 
 model Order {
@@ -103,22 +154,28 @@ model Order {
   costCenter     String?
   status         OrderPipelineStatus @default(RECEIVED)
   notes          String?
+  assignedTo     String?
+  slaDeadline    DateTime?
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
-  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  items          OrderItem[]
-  proofs         Proof[]
-  activities     Activity[]
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  items        OrderItem[]
+  proofs       Proof[]
+  activities   Activity[]
+  shipments    Shipment[]
+  approvals    ApprovalWorkflow[]
 }
 
 model OrderItem {
-  id          String   @id @default(cuid())
-  orderId     String
-  productId   String
-  quantity    Int      @default(1)
-  unitPriceCents Int   @default(0)
-  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product     Product  @relation(fields: [productId], references: [id])
+  id             String  @id @default(cuid())
+  orderId        String
+  productId      String
+  quantity       Int     @default(1)
+  unitPriceCents Int     @default(0)
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
 }
 
 model Proof {
@@ -127,27 +184,139 @@ model Proof {
   url       String?
   approved  Boolean  @default(false)
   createdAt DateTime @default(now())
-  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 }
 
 model Warehouse {
-  id             String       @id @default(cuid())
+  id             String  @id @default(cuid())
   organizationId String
   name           String
   region         String?
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  inventory      InventoryItem[]
+  address        String?
+  isActive       Boolean @default(true)
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  inventory    InventoryItem[]
 }
 
 model InventoryItem {
-  id          String    @id @default(cuid())
+  id          String @id @default(cuid())
   warehouseId String
   sku         String
-  quantity    Int       @default(0)
-  reserved    Int       @default(0)
-  warehouse   Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  productName String @default("")
+  quantity    Int    @default(0)
+  reserved    Int    @default(0)
+  reorderAt   Int    @default(10)
+
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
 
   @@unique([warehouseId, sku])
+}
+
+model Vendor {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  status         VendorStatus @default(ACTIVE)
+  capabilities   String[]
+  regions        String[]
+  leadTimeDays   Int          @default(5)
+  defectRatePct  Float        @default(0)
+  slaScore       Float        @default(100)
+  priceIndex     Float        @default(1.0)
+  contactEmail   String?
+  certifications String[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  quotes       VendorQuote[]
+}
+
+model VendorQuote {
+  id          String      @id @default(cuid())
+  vendorId    String
+  orderId     String?
+  totalCents  Int         @default(0)
+  leadTimeDays Int        @default(5)
+  status      QuoteStatus @default(PENDING)
+  notes       String?
+  expiresAt   DateTime?
+  createdAt   DateTime    @default(now())
+
+  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+}
+
+model Shipment {
+  id             String         @id @default(cuid())
+  organizationId String
+  orderId        String?
+  carrier        String         @default("UPS")
+  trackingNumber String?
+  status         ShipmentStatus @default(PRINTING)
+  shippedAt      DateTime?
+  estimatedAt    DateTime?
+  deliveredAt    DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  order           Order?           @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  trackingEvents  TrackingEvent[]
+}
+
+model TrackingEvent {
+  id         String   @id @default(cuid())
+  shipmentId String
+  status     String
+  location   String?
+  message    String?
+  occurredAt DateTime @default(now())
+
+  shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+}
+
+model ApprovalWorkflow {
+  id             String         @id @default(cuid())
+  organizationId String
+  orderId        String?
+  title          String
+  status         ApprovalStatus @default(PENDING)
+  currentStep    Int            @default(0)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  order        Order?         @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  steps        ApprovalStep[]
+}
+
+model ApprovalStep {
+  id         String         @id @default(cuid())
+  workflowId String
+  stepIndex  Int
+  approverId String?
+  role       UserRole
+  status     ApprovalStatus @default(PENDING)
+  action     ApprovalAction?
+  comment    String?
+  actedAt    DateTime?
+
+  workflow ApprovalWorkflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  approver User?            @relation(fields: [approverId], references: [id], onDelete: SetNull)
+}
+
+model BrandRule {
+  id             String   @id @default(cuid())
+  organizationId String
+  category       String
+  name           String
+  value          String
+  enforced       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 }
 
 model Activity {
@@ -158,6 +327,17 @@ model Activity {
   message   String
   metadata  Json?
   createdAt DateTime @default(now())
-  order     Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  order Order? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  user  User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model AnalyticsEvent {
+  id             String   @id @default(cuid())
+  organizationId String
+  event          String
+  properties     Json?
+  occurredAt     DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 }

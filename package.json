@@ -7,6 +7,10 @@
   ],
   "scripts": {
     "postinstall": "npm run db:generate",
+    "deps:install": "npm install",
+    "docker:pull": "docker compose pull",
+    "deps:all": "npm install && docker compose pull",
+    "install:all": "bash scripts/install-all.sh",
     "dev": "concurrently -n web,api \"npm run dev -w @printos/web\" \"npm run dev -w @printos/api\"",
     "build": "npm run db:generate && npm run build -w @printos/api && npm run build -w @printos/web",
     "db:generate": "npm run generate -w @printos/database",
